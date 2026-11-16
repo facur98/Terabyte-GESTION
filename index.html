@@ -1442,6 +1442,73 @@
       font-size: 11px; color: var(--text-mid); font-weight: 500;
       margin-top: 5px; font-style: italic; line-height: 1.45;
     }
+    /* ── #162 · Replicar el imprevisto por CLIMA en otras obras en curso ── */
+    #modal-clima-rep .modal { width: 540px; max-width: 95vw; max-height: 92vh; overflow-y: auto; padding: 26px 30px; }
+    .crp-ok {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 16px;
+      font-size: 12px; font-weight: 600; color: #0f766e;
+      background: rgba(45,212,191,0.10); border: 1px solid rgba(45,212,191,0.30);
+      border-radius: 9px; padding: 7px 12px;
+    }
+    .crp-titulo { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; margin: 0 0 6px; color: var(--text-dark); }
+    .crp-sub { font-size: 13px; color: var(--text-mid); line-height: 1.5; margin: 0 0 16px; }
+    .crp-enc {
+      display: flex; align-items: center; gap: 14px; padding: 13px 16px; margin-bottom: 14px;
+      border-radius: 12px; background: rgba(219,39,119,0.07); border: 1px solid rgba(219,39,119,0.25);
+    }
+    .crp-enc-ico {
+      flex-shrink: 0; width: 40px; height: 40px; border-radius: 11px;
+      background: rgba(219,39,119,0.15); color: #db2777;
+      display: flex; align-items: center; justify-content: center; font-size: 17px;
+    }
+    .crp-enc-txt { min-width: 0; }
+    .crp-enc-lbl { font-size: 10px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: .8px; }
+    .crp-enc-val { font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 700; color: var(--text-dark); letter-spacing: -0.3px; line-height: 1.2; }
+    .crp-enc-sub { font-size: 12px; color: var(--text-mid); margin-top: 2px; overflow-wrap: anywhere; }
+    .crp-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+    .crp-barra-lbl { font-size: 11px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: .6px; }
+    .crp-barra-btns { display: flex; gap: 6px; }
+    .crp-mini {
+      padding: 5px 11px; border-radius: 8px; cursor: pointer; font-family: inherit;
+      font-size: 12px; font-weight: 600; color: var(--text-mid);
+      background: rgba(255,255,255,0.7); border: 1px solid rgba(200,205,225,0.9); transition: var(--transition);
+    }
+    .crp-mini:hover:not(:disabled) { border-color: #db2777; color: #db2777; }
+    .crp-mini:disabled { opacity: .45; cursor: not-allowed; }
+    .crp-lista { display: flex; flex-direction: column; gap: 7px; }
+    .crp-fila {
+      display: flex; align-items: center; gap: 13px; min-height: 52px; box-sizing: border-box;
+      padding: 9px 14px; border-radius: 11px; cursor: pointer; user-select: none;
+      background: rgba(255,255,255,0.7); border: 1px solid rgba(200,205,225,0.7);
+      transition: var(--transition); text-align: left; width: 100%; font-family: inherit; color: var(--text-dark);
+    }
+    .crp-fila:hover:not(:disabled) { border-color: rgba(219,39,119,0.45); }
+    .crp-fila.sel { background: rgba(219,39,119,0.07); border-color: rgba(219,39,119,0.40); }
+    .crp-fila:disabled { cursor: not-allowed; opacity: .6; background: rgba(235,238,245,0.6); }
+    .crp-box {
+      width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; box-sizing: border-box;
+      display: flex; align-items: center; justify-content: center;
+      background: #fff; border: 1.5px solid #aab0c4; color: transparent; font-size: 11px;
+    }
+    .crp-fila.sel .crp-box { background: #db2777; border-color: #db2777; color: #fff; }
+    .crp-fila:disabled .crp-box { background: #e4e7ef; border-color: #cfd3df; }
+    .crp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .crp-linea { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .crp-id { font-weight: 700; font-size: 13.5px; }
+    .crp-cli {
+      font-size: 10.5px; font-weight: 700; border-radius: 20px; padding: 1px 8px;
+      background: rgba(255,255,255,0.9); border: 1px solid rgba(200,205,225,0.8);
+    }
+    .crp-det { font-size: 11.5px; color: var(--text-mid); }
+    .crp-det.sin  { color: #92400e; }
+    .crp-det.ya   { color: #be185d; }
+    .crp-footer { display: flex; gap: 10px; margin-top: 22px; justify-content: flex-end; flex-wrap: wrap; }
+    .crp-btn-ok {
+      background: #db2777; color: #fff; box-shadow: 0 4px 16px rgba(219,39,119,0.30);
+    }
+    .crp-btn-ok:hover:not(:disabled) { background: #be185d; transform: translateY(-1px); }
+    .crp-btn-ok:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
     /* ═══════════ PRECIARIOS (fase 2 de OC) ═══════════ */
     .pr-estado { font-size: 12px; color: var(--text-light); }
     .pr-estado.err { color: #b91c1c; font-weight: 600; }
@@ -5594,6 +5661,14 @@
   </div>
 </div>
 
+<!-- MODAL — #162 · Replicar el imprevisto por clima en otras obras en curso.
+     El contenido lo arma climaRepRender(); acá solo vive el contenedor. -->
+<div class="modal-overlay" id="modal-clima-rep">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="crp-titulo">
+    <div id="crp-cuerpo"></div>
+  </div>
+</div>
+
 <!-- MODAL — Proyección por tandas (selección múltiple en PO sitios) -->
 <div class="modal-overlay" id="modal-tanda">
   <div class="modal" style="max-width:820px;padding:30px 34px;">
@@ -5850,7 +5925,7 @@ function mesActualStr() {
    a propósito: con new Date() mostraría la hora del usuario, no la de emisión.
    Se pinta en el pie del sidebar (#sidebar-version).
    ═══════════════════════════════════════════════════════ */
-const APP_VERSION = 'V 121126 1215';
+const APP_VERSION = 'V 161126 1158';
 
 // ═══════════════════════════════════════════════════════
 //  CAPA API
@@ -12335,6 +12410,7 @@ async function gtToggleImprevisto(fecha) {
     usuarioCarga: _obraUsuario(), creadoAt: new Date().toISOString()
   };
   setLoading(true, 'Marcando imprevisto');
+  let marcado = false;   // #162
   try {
     await apiPost('INSERT', 'INCIDENCIAS', {
       ID: inc.id, FECHA: inc.fecha, SITIO_ID: inc.sitioId, TIPO: inc.tipo,
@@ -12344,9 +12420,15 @@ async function gtToggleImprevisto(fecha) {
     incidencias.push(inc);
     _gtRefrescar();
     toast(`Imprevisto marcado: ${inc.motivo} ✓`);
+    marcado = true;
   } catch (e) {
     toast(`No se pudo marcar: ${e.message}`, 'err');
   } finally { setLoading(false); }
+
+  /* #162 — Solo si el motivo es CLIMA y la marca se grabó: ofrecer la misma
+     marca en otras obras en curso. Va DESPUÉS del finally para que el loader
+     ya esté cerrado. La marca de esta obra ya quedó hecha: el modal solo suma. */
+  if (marcado && inc.motivo === MOTIVO_CLIMA) climaRepAbrir(inc);
 }
 
 /* Traer el plantel del último día con actividad DE ESTA OBRA al día siguiente
@@ -14172,6 +14254,9 @@ function cerrarModal() {
   document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
   _jorCtx = null;       // cambio #72 — el cierre genérico también limpia el contexto de jornada
   _precargaCtx = null;  // cambio #74 — ídem para el de precarga (cierre por click en el overlay)
+  /* #162 — el de replicar clima: a mitad de un guardado no se suelta el
+     contexto (el guardado lo necesita para terminar y cerrar). */
+  if (typeof _crp !== 'undefined' && _crp && !_crp.guardando) _crp = null;
 }
 document.querySelectorAll('.modal-overlay').forEach(m =>
   m.addEventListener('click', e => { if (e.target === m) cerrarModal(); })
@@ -14955,6 +15040,199 @@ function esEstadoEspecial(sid) { return !!ESTADOS_ESPECIALES[sid]; }
 const TIPO_INCIDENCIA = 'IMPREVISTO';
 const MOTIVOS_IMPREVISTO = ['Clima', 'Materiales', 'Acceso', 'Otros'];
 const MOTIVO_IMPREVISTO_DEFAULT = 'Clima';
+/* #162 — "Replicar en otras obras" se dispara con MOTIVO_CLIMA, la constante
+   del atajo Clima (#73), declarada más abajo. */
+
+
+/* ═══════════════════════════════════════════════════════════════
+   #162 · REPLICAR EL IMPREVISTO POR CLIMA EN OTRAS OBRAS
+   Después de marcar CLIMA en una obra (banda de imprevistos de la obra), se
+   ofrece la misma marca —misma fecha, motivo Clima y misma observación— en
+   las demás obras EN CURSO. Nada viene tildado. Solo desde la obra: el atajo
+   «Clima» de Asignaciones (#73) no cambia.
+
+   Candidatas: fichas de OBRAS con estado efectivo En curso, no pausadas y con
+   inicio ≤ fecha (o sin inicio). Una por sitio (hay fichas dobles). Las que ya
+   tienen imprevisto ese día se listan pero no se pueden tildar.
+   Se graba en UN solo BULK_INSERT: o se escriben todas o ninguna.
+   ═══════════════════════════════════════════════════════════════ */
+let _crp = null;   // { inc, cands:[{sitioId, cliente, color, personas, ya}], sel:Set, guardando }
+
+function _climaRepCandidatas(fecha, idOrigen) {
+  if (!fecha || !Array.isArray(obras)) return [];
+  const vistos = new Set();
+  const out = [];
+  obras.forEach(o => {
+    const id = o && o.sitioId;
+    if (!id || id === idOrigen || vistos.has(id)) return;
+    if (obraEstado(id) !== OBRA_EN_CURSO) return;
+    if (o.pausada) return;
+    if (o.fechaInicio && o.fechaInicio > fecha) return;
+    vistos.add(id);
+
+    const s   = Array.isArray(sitios)   ? sitios.find(x => x.id === id) : null;
+    const cli = s && Array.isArray(clientes) ? clientes.find(c => c.id === s.clienteId) : null;
+    const ya  = incidenciaConfirmada(fecha, id);
+    out.push({
+      sitioId:  id,
+      cliente:  s ? (s.clienteId || '') : '',
+      color:    (cli && cli.color) || '',
+      personas: Array.isArray(asignaciones)
+                  ? asignaciones.filter(a => a.sitioId === id && a.fecha === fecha).length : 0,
+      ya:       ya ? (ya.motivo || 'Imprevisto') : ''
+    });
+  });
+  /* Primero las que se pueden tildar (con gente antes que sin gente), al final
+     las que ya tienen imprevisto. Dentro de cada grupo, por ID. */
+  const grupo = c => c.ya ? 2 : (c.personas > 0 ? 0 : 1);
+  out.sort((a, b) => grupo(a) - grupo(b) ||
+    a.sitioId.localeCompare(b.sitioId, 'es', { numeric: true }));
+  return out;
+}
+
+function climaRepAbrir(inc) {
+  if (!inc || !inc.fecha || !inc.sitioId) return;
+  const cands = _climaRepCandidatas(inc.fecha, inc.sitioId);
+  /* Sin ninguna obra para tildar, el modal no aporta nada: no se abre. */
+  if (!cands.some(c => !c.ya)) return;
+  _crp = { inc, cands, sel: new Set(), guardando: false };
+  climaRepRender();
+  document.getElementById('modal-clima-rep').classList.add('open');
+}
+
+function climaRepRender() {
+  const cuerpo = document.getElementById('crp-cuerpo');
+  if (!cuerpo || !_crp) return;
+  const { inc, cands, sel, guardando } = _crp;
+  const libres = cands.filter(c => !c.ya).length;
+  const n = sel.size;
+
+  const filas = cands.map(c => {
+    const on  = sel.has(c.sitioId);
+    const det = c.ya
+      ? `<span class="crp-det ya">Ya tiene imprevisto ese día · ${_escHtml(c.ya)}</span>`
+      : (c.personas > 0
+          ? `<span class="crp-det">${c.personas} persona${c.personas !== 1 ? 's' : ''} asignada${c.personas !== 1 ? 's' : ''}</span>`
+          : `<span class="crp-det sin">Sin personal cargado ese día</span>`);
+    const chip = c.cliente
+      ? `<span class="crp-cli" style="color:${_escAttr(c.color || 'var(--text-mid)')};">${_escHtml(c.cliente)}</span>` : '';
+    return `<button type="button" class="crp-fila ${on ? 'sel' : ''}" role="checkbox"
+        aria-checked="${on ? 'true' : 'false'}" ${c.ya || guardando ? 'disabled' : ''}
+        onclick="climaRepToggle('${_escJs(c.sitioId)}')">
+        <span class="crp-box"><i class="fa-solid fa-check"></i></span>
+        <span class="crp-info">
+          <span class="crp-linea"><span class="crp-id">${_escHtml(c.sitioId)}</span>${chip}</span>
+          ${det}
+        </span>
+      </button>`;
+  }).join('');
+
+  cuerpo.innerHTML = `
+    <div class="crp-ok"><i class="fa-solid fa-check"></i> ${_escHtml(inc.motivo)} marcado en ${_escHtml(inc.sitioId)}</div>
+    <h2 class="crp-titulo" id="crp-titulo">¿Querés marcar el mismo imprevisto en otras obras?</h2>
+    <p class="crp-sub">Tildá las obras en curso donde también se perdió el día.</p>
+    <div class="crp-enc">
+      <div class="crp-enc-ico"><i class="fa-solid fa-cloud-rain"></i></div>
+      <div class="crp-enc-txt">
+        <div class="crp-enc-lbl">${_escHtml(inc.motivo)} · mismo día</div>
+        <div class="crp-enc-val">${_escHtml(_crpCapital(_gtFechaLarga(inc.fecha)))}</div>
+        ${inc.observacion ? `<div class="crp-enc-sub">Observación: «${_escHtml(inc.observacion)}»</div>` : ''}
+      </div>
+    </div>
+    <div class="crp-barra">
+      <span class="crp-barra-lbl">Obras en curso · ${cands.length}</span>
+      <span class="crp-barra-btns">
+        <button type="button" class="crp-mini" onclick="climaRepTodas(true)"  ${guardando || n === libres ? 'disabled' : ''}>Todas</button>
+        <button type="button" class="crp-mini" onclick="climaRepTodas(false)" ${guardando || n === 0 ? 'disabled' : ''}>Ninguna</button>
+      </span>
+    </div>
+    <div class="crp-lista">${filas}</div>
+    <div class="crp-footer">
+      <button type="button" class="btn btn-glass" onclick="climaRepCerrar()" ${guardando ? 'disabled' : ''}>Solo en esta obra</button>
+      <button type="button" class="btn crp-btn-ok" id="crp-ok" onclick="climaRepConfirmar()" ${guardando || n === 0 ? 'disabled' : ''}>
+        ${guardando ? 'Marcando…' : (n === 0 ? 'Elegí obras' : `Marcar en ${n} obra${n !== 1 ? 's' : ''} más`)}
+      </button>
+    </div>`;
+}
+
+function _crpCapital(s) {
+  s = String(s || '');
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+function climaRepToggle(sitioId) {
+  if (!_crp || _crp.guardando) return;
+  const c = _crp.cands.find(x => x.sitioId === sitioId);
+  if (!c || c.ya) return;
+  if (_crp.sel.has(sitioId)) _crp.sel.delete(sitioId); else _crp.sel.add(sitioId);
+  climaRepRender();
+}
+
+function climaRepTodas(todas) {
+  if (!_crp || _crp.guardando) return;
+  _crp.sel = new Set(todas ? _crp.cands.filter(c => !c.ya).map(c => c.sitioId) : []);
+  climaRepRender();
+}
+
+function climaRepCerrar() {
+  if (_crp && _crp.guardando) return;   // no se cierra a mitad del guardado
+  document.getElementById('modal-clima-rep').classList.remove('open');
+  _crp = null;
+}
+
+async function climaRepConfirmar() {
+  if (!_crp || _crp.guardando || _crp.sel.size === 0) return;
+  if (bloqueoViewer()) return;
+  const { inc } = _crp;
+
+  /* Se vuelve a mirar contra `incidencias` al confirmar: si mientras el modal
+     estaba abierto otra acción marcó alguna de estas obras ese día, se saltea
+     para no dejar dos marcas en el mismo sitio-día. */
+  const ids = [..._crp.sel].filter(id => !incidenciaConfirmada(inc.fecha, id));
+  if (!ids.length) { climaRepCerrar(); return; }
+
+  const usuario = _obraUsuario();
+  const ahora   = new Date().toISOString();
+  const nuevas  = ids.map(id => ({
+    id: nuevoId('INC'), fecha: inc.fecha, sitioId: id, tipo: TIPO_INCIDENCIA,
+    motivo: inc.motivo, observacion: inc.observacion || '',
+    usuarioCarga: usuario, creadoAt: ahora
+  }));
+
+  _crp.guardando = true;
+  climaRepRender();
+  setLoading(true, `Marcando ${nuevas.length} obra${nuevas.length !== 1 ? 's' : ''}`);
+  try {
+    /* UN solo request, todo o nada (mismo criterio que el cierre masivo de
+       obras): sin reintento, porque un POST repetido duplicaría las filas. */
+    await apiPostRaw({
+      action: 'BULK_INSERT',
+      sheet:  'INCIDENCIAS',
+      rows:   nuevas.map(x => ({
+        ID: x.id, FECHA: x.fecha, SITIO_ID: x.sitioId, TIPO: x.tipo,
+        MOTIVO: x.motivo, OBSERVACION: x.observacion,
+        USUARIO_CARGA: x.usuarioCarga, CREADO_AT: x.creadoAt
+      }))
+    });
+    nuevas.forEach(x => incidencias.push(x));
+    _crp.guardando = false;
+    climaRepCerrar();
+    _gtRefrescar();
+    toast(`${inc.motivo} marcado en ${nuevas.length} obra${nuevas.length !== 1 ? 's' : ''} más ✓`);
+  } catch (e) {
+    /* El modal queda abierto con la selección, para poder reintentar a mano. */
+    if (_crp) { _crp.guardando = false; climaRepRender(); }
+    toast(`No se pudo marcar en las otras obras: ${e.message}`, 'err');
+  } finally { setLoading(false); }
+}
+
+/* Escape = «Solo en esta obra». El clic afuera lo resuelve el cierre genérico
+   de overlays (cerrarModal), que además limpia _crp. */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !_crp) return;
+  const m = document.getElementById('modal-clima-rep');
+  if (m && m.classList.contains('open')) climaRepCerrar();
+});
 
 /* Escapes para inyectar texto libre (la observación la tipea el usuario) */
 function _escHtml(v) {
