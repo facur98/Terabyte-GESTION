@@ -1442,6 +1442,15 @@
       font-size: 11px; color: var(--text-mid); font-weight: 500;
       margin-top: 5px; font-style: italic; line-height: 1.45;
     }
+    /* ── #163 · Botón Excel del detalle de los cuadros del dashboard ── */
+    .kpi-xls-btn {
+      background: rgba(29,111,66,0.10); color: #1d6f42; border: 1px solid rgba(29,111,66,0.30);
+      padding: 8px 14px;
+    }
+    .kpi-xls-btn i { font-size: 15px; }
+    .kpi-xls-btn:hover:not(:disabled) { background: rgba(29,111,66,0.18); transform: translateY(-1px); }
+    .kpi-xls-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
     /* ── #162 · Replicar el imprevisto por CLIMA en otras obras en curso ── */
     #modal-clima-rep .modal { width: 540px; max-width: 95vw; max-height: 92vh; overflow-y: auto; padding: 26px 30px; }
     .crp-ok {
@@ -5793,6 +5802,9 @@
       </div>
       <div style="display:flex;align-items:center;gap:16px;">
         <div id="kpi-modal-total" style="font-size:24px;font-weight:700;color:var(--accent-blue);"></div>
+        <!-- #163 — Exportar a Excel las líneas visibles (respeta los filtros del modal) -->
+        <button id="kpi-modal-excel" class="btn kpi-xls-btn" onclick="kpiExportarExcel()" title="Descargar en Excel las líneas que se ven">
+          <i class="fa-solid fa-file-excel"></i> Excel</button>
         <button onclick="cerrarModal()" style="width:38px;height:38px;border-radius:50%;background:rgba(200,205,220,0.25);border:none;cursor:pointer;font-size:18px;color:var(--text-mid);display:flex;align-items:center;justify-content:center;transition:all .2s;"
           onmouseover="this.style.background='rgba(248,113,113,0.15)';this.style.color='#b91c1c'"
           onmouseout="this.style.background='rgba(200,205,220,0.25)';this.style.color='var(--text-mid)'">✕</button>
@@ -5925,7 +5937,7 @@ function mesActualStr() {
    a propósito: con new Date() mostraría la hora del usuario, no la de emisión.
    Se pinta en el pie del sidebar (#sidebar-version).
    ═══════════════════════════════════════════════════════ */
-const APP_VERSION = 'V 161126 1158';
+const APP_VERSION = 'V 161126 1734';
 
 // ═══════════════════════════════════════════════════════
 //  CAPA API
@@ -14382,7 +14394,10 @@ let _kpiModalState = {
   lineas:      [],
   totalCustom: null,    // si no es null, se usa como texto del total (caso abrirDetalleCliente)
   totalLabel:  '',      // sufijo opcional del total (ej. " facturado")
-  mostrarCert: false    // #136 — columna N° certificado (ver KPI_TITULOS_CON_CERT)
+  mostrarCert: false,   // #136 — columna N° certificado (ver KPI_TITULOS_CON_CERT)
+  titulo:      '',      // #163 — título y subtítulo en texto plano, para el Excel
+  subtitulo:   '',
+  esCliente:   false    // #163 — detalle de un cliente (sin filtro Cliente a la vista)
 };
 
 /* #136 — Cuadros del dashboard que muestran la columna N° certificado. Se
@@ -14454,6 +14469,10 @@ function _renderTablaModalKPI() {
   // E1: botón Limpiar visible solo si hay filtros activos
   const btnLimpiar = document.getElementById('kpi-modal-fil-limpiar');
   btnLimpiar.style.display = _kpiHayFiltrosActivos() ? '' : 'none';
+
+  /* #163 — Sin líneas visibles no hay nada que exportar. */
+  const btnXls = document.getElementById('kpi-modal-excel');
+  if (btnXls) btnXls.disabled = lineasFiltradas.length === 0;
 
   const estadoBadge = {
     'Proyectado': '<span style="background:rgba(79,128,255,0.12);color:#3b5fc0;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;">Proyectado</span>',
@@ -14541,6 +14560,9 @@ function abrirDetalleKPI(titulo, subtitulo, lineasFiltradas) {
   _kpiModalState.totalCustom = null;
   _kpiModalState.totalLabel  = '';
   _kpiModalState.mostrarCert = KPI_TITULOS_CON_CERT.includes(titulo);   // #136
+  _kpiModalState.titulo      = String(titulo || '');                     // #163
+  _kpiModalState.subtitulo   = String(subtitulo || '');
+  _kpiModalState.esCliente   = false;
 
   // Inicializar filtros con las opciones presentes (B2), arrancan vacíos
   _kpiInicializarFiltros(_kpiModalState.lineas);
@@ -14549,6 +14571,188 @@ function abrirDetalleKPI(titulo, subtitulo, lineasFiltradas) {
   _renderTablaModalKPI();
 
   document.getElementById('modal-kpi-detalle').classList.add('open');
+}
+
+/* ══ #163 · EXPORTAR A EXCEL EL DETALLE DE LOS CUADROS DEL DASHBOARD ══
+   Exporta EXACTAMENTE las líneas que muestra el modal en ese momento: las del
+   cuadro y, encima, los filtros Cliente / Estado / % que estén puestos, en el
+   mismo orden. Columnas pedidas: Cell ID, Estado, Monto, Fecha de solicitud
+   (el día exacto, no el mes) y N° de certificado.
+
+   Usa ExcelJS (carga diferida, solo al primer clic) porque SheetJS en su
+   versión libre no escribe colores. Encabezado con color, filtro automático,
+   fila de encabezado inmovilizada y, arriba, el bloque de auditoría: qué
+   cuadro, qué filtros, cuándo y quién. El total usa SUBTOTAL, así que se
+   recalcula solo si después se filtra en Excel. */
+const KPI_XLS_URLS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
+  'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'
+];
+let _kpiXlsProm = null;
+
+function _kpiCargarExcelJS() {
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  if (_kpiXlsProm) return _kpiXlsProm;
+  const probar = i => new Promise((ok, mal) => {
+    if (i >= KPI_XLS_URLS.length) { mal(new Error('No se pudo cargar el generador de Excel. Revisá la conexión.')); return; }
+    const sc = document.createElement('script');
+    sc.src = KPI_XLS_URLS[i];
+    sc.onload  = () => window.ExcelJS ? ok(window.ExcelJS) : probar(i + 1).then(ok, mal);
+    sc.onerror = () => { sc.remove(); probar(i + 1).then(ok, mal); };
+    document.head.appendChild(sc);
+  });
+  _kpiXlsProm = probar(0).catch(e => { _kpiXlsProm = null; throw e; });
+  return _kpiXlsProm;
+}
+
+/* 'YYYY-MM-DD' → Date a medianoche UTC (ExcelJS escribe las fechas en UTC:
+   con hora local, en Argentina el día se correría uno para atrás). */
+function _kpiXlsFecha(f) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f || '').trim());
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+}
+
+/* Mismo criterio que la columna del modal (_kpiCertCelda), en texto. */
+function _kpiXlsCert(l) {
+  if (!esLineaAMX(l)) return 'No aplica';
+  const nro = String(l.nroCertificado || '').trim();
+  if (nro) return nro;
+  return l.estado === 'Proyectado' ? 'Sin solicitar' : 'Sin cargar';
+}
+
+function _kpiXlsFiltrosTexto() {
+  const t = (id, todos) => { const v = msGet(id); return v.length ? v.join(', ') : todos; };
+  const pct = msGet('kpi-modal-fil-pct');
+  const partes = [];
+  if (!_kpiModalState.esCliente) partes.push('Cliente: ' + t('kpi-modal-fil-cliente', 'todos'));
+  partes.push('Estado: ' + t('kpi-modal-fil-estado', 'todos'));
+  partes.push('%: ' + (pct.length ? pct.map(p => p + '%').join(', ') : 'todos'));
+  return partes.join('  ·  ');
+}
+
+function _kpiXlsNombre(titulo) {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const base = String(titulo || 'Detalle').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'Detalle';
+  return `${base} ${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()} ${z(d.getHours())}-${z(d.getMinutes())}.xlsx`;
+}
+
+/* Arma el libro. Separado de la descarga para poder probarlo solo. */
+function _kpiXlsArmar(Excel, lineasX, meta) {
+  const wb = new Excel.Workbook();
+  wb.creator = 'Terabyte SRL — Gestión';
+  wb.created = new Date();
+  const ws = wb.addWorksheet('Detalle', {
+    views: [{ state: 'frozen', ySplit: 6, showGridLines: false }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 }
+  });
+  ws.columns = [
+    { key: 'cell',  width: 16 },
+    { key: 'est',   width: 14 },
+    { key: 'monto', width: 18 },
+    { key: 'fecha', width: 19 },
+    { key: 'cert',  width: 22 }
+  ];
+  const N = 5, gris = 'FF6B7088', borde = { style: 'thin', color: { argb: 'FFD9DCE6' } };
+
+  /* Bloque de auditoría */
+  const t = ws.getCell('A1'); t.value = 'Terabyte SRL — ' + (meta.titulo || 'Detalle');
+  t.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FF1A1D2E' } };
+  ws.getRow(1).height = 24;
+  const info = [meta.subtitulo, 'Filtros: ' + meta.filtros, meta.exportado];
+  info.forEach((txt, i) => {
+    const c = ws.getCell(2 + i, 1);
+    c.value = txt || '';
+    c.font = { name: 'Calibri', size: 10, color: { argb: gris }, italic: i === 2 };
+  });
+  for (let r = 1; r <= 4; r++) ws.mergeCells(r, 1, r, N);
+
+  /* Encabezado */
+  const enc = ws.getRow(6);
+  enc.values = ['Cell ID', 'Estado', 'Monto', 'Fecha de solicitud', 'N° de certificado'];
+  enc.height = 22;
+  enc.eachCell(c => {
+    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2F55D4' } };
+    c.alignment = { vertical: 'middle', horizontal: 'center' };
+    c.border = { top: borde, bottom: borde, left: borde, right: borde };
+  });
+
+  /* Datos */
+  const colorEstado = { Proyectado: 'FF3B5FC0', Solicitado: 'FFB45309', Facturado: 'FF047857' };
+  lineasX.forEach((l, i) => {
+    const row = ws.addRow({
+      cell:  String(l.sitioId || ''),
+      est:   l.estado || '',
+      monto: Math.round(Number(l.monto) || 0),
+      fecha: _kpiXlsFecha(l.fechaSolicitud),
+      cert:  _kpiXlsCert(l)
+    });
+    row.eachCell({ includeEmpty: true }, (c, col) => {
+      c.font = { name: 'Calibri', size: 11, color: { argb: 'FF1A1D2E' } };
+      c.border = { top: borde, bottom: borde, left: borde, right: borde };
+      c.alignment = { vertical: 'middle', horizontal: col === 3 ? 'right' : (col === 1 ? 'left' : 'center') };
+      if (i % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5FA' } };
+    });
+    row.getCell(1).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1A1D2E' } };
+    row.getCell(2).font = { name: 'Calibri', size: 11, bold: true, color: { argb: colorEstado[l.estado] || 'FF1A1D2E' } };
+    row.getCell(3).numFmt = '"$" #,##0';
+    row.getCell(4).numFmt = 'dd/mm/yyyy';
+    const cert = row.getCell(5);
+    if (cert.value === 'Sin cargar') cert.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFB45309' } };
+    else if (cert.value === 'No aplica' || cert.value === 'Sin solicitar') cert.font = { name: 'Calibri', size: 11, color: { argb: 'FF9AA0B8' } };
+  });
+
+  /* Total: SUBTOTAL ignora las filas que se oculten con el filtro de Excel */
+  const ini = 7, fin = 6 + lineasX.length;
+  const suma = lineasX.reduce((a, l) => a + Math.round(Number(l.monto) || 0), 0);
+  const tot = ws.getRow(fin + 1);
+  tot.getCell(1).value = { formula: `"Total ("&SUBTOTAL(103,A${ini}:A${fin})&" líneas)"`, result: `Total (${lineasX.length} líneas)` };
+  tot.getCell(3).value = { formula: `SUBTOTAL(109,C${ini}:C${fin})`, result: suma };
+  tot.getCell(3).numFmt = '"$" #,##0';
+  for (let c = 1; c <= N; c++) {
+    const x = tot.getCell(c);
+    x.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1A1D2E' } };
+    x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE3E9FB' } };
+    x.border = { top: { style: 'medium', color: { argb: 'FF2F55D4' } }, bottom: borde, left: borde, right: borde };
+    x.alignment = { vertical: 'middle', horizontal: c === 3 ? 'right' : 'left' };
+  }
+  tot.height = 20;
+
+  ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: fin, column: N } };
+  ws.pageSetup.printTitlesRow = '6:6';
+  return wb;
+}
+
+async function kpiExportarExcel() {
+  const lineasX = _kpiAplicarFiltros(_kpiModalState.lineas || []);
+  if (!lineasX.length) { toast('No hay líneas para exportar', 'err'); return; }
+  const btn = document.getElementById('kpi-modal-excel');
+  if (btn) btn.disabled = true;
+  try {
+    const Excel = await _kpiCargarExcelJS();
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    const quien = (typeof _usuarioActual !== 'undefined' && _usuarioActual && _usuarioActual.usuario) || '';
+    const meta = {
+      titulo:    _kpiModalState.titulo,
+      subtitulo: _kpiModalState.subtitulo,
+      filtros:   _kpiXlsFiltrosTexto(),
+      exportado: `Exportado el ${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}` +
+                 (quien ? ` por ${quien}` : '') +
+                 ` · ${lineasX.length} línea${lineasX.length !== 1 ? 's' : ''}`
+    };
+    const wb  = _kpiXlsArmar(Excel, lineasX, meta);
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = _kpiXlsNombre(_kpiModalState.titulo);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(`Excel descargado · ${lineasX.length} línea${lineasX.length !== 1 ? 's' : ''} ✓`);
+  } catch (e) {
+    toast(e.message || 'No se pudo generar el Excel', 'err');
+  } finally {
+    if (btn) btn.disabled = _kpiAplicarFiltros(_kpiModalState.lineas || []).length === 0;
+  }
 }
 
 /* ══ ASIGNACIÓN PERSONAL ══ */
@@ -15664,6 +15868,9 @@ function abrirDetalleCliente(clienteId) {
   _kpiModalState.totalCustom = null;
   _kpiModalState.totalLabel  = '';
   _kpiModalState.mostrarCert = false;   // #136 — el detalle por cliente no la lleva
+  _kpiModalState.titulo      = String(clienteId || '');          // #163
+  _kpiModalState.subtitulo   = `Detalle de líneas · ${mesStr}`;
+  _kpiModalState.esCliente   = true;
 
   _kpiInicializarFiltros(_kpiModalState.lineas, {
     hideCliente: true,
@@ -18979,7 +19186,8 @@ const VIEWER_PERMITIDO = new Set([
   // Apertura de vistas de consulta (no editan nada)
   'abrirModalAsigDia', 'abrirModalSgDias', 'abrirDetalleCliente', 'abrirDetalleKPI',
   // Filtros, orden y tabs
-  'msToggleOpen', 'msToggle', 'msClear', 'msSelectAll', 'kpiModalLimpiarFiltros',   // msSelectAll: #128
+  'msToggleOpen', 'msToggle', 'msClear', 'msSelectAll', 'kpiModalLimpiarFiltros',
+  'kpiExportarExcel',   // #163 — solo lectura: descarga lo que ya se ve   // msSelectAll: #128
   'sgSetTab', 'sgSetSort', 'sgLimpiarTodosFiltros', 'sgToggleContratistaWrap',
   /* Panel de obras (fase 2) — solo CONSULTA y cierre de modal.
      Las de escritura (abrirFormObra, guardarObra, obraPausar, obraRetomar,
