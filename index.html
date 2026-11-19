@@ -2639,6 +2639,9 @@
       padding: 9px 10px 4px; text-align: center; font-size: 11px; color: var(--text-light);
       border-top: 1px dashed rgba(200,205,225,0.5); margin-top: 5px;
     }
+    /* #164 · Contratistas sin obra en «Cargar estado»: solo lectura, sin casilla. */
+    .ao-item.esp-ctr { cursor: default; }
+    .ao-item.esp-ctr:hover { background: transparent; }
 
 
     /* ── Liquidación de incentivos (fase 5) ── */
@@ -5937,7 +5940,7 @@ function mesActualStr() {
    a propósito: con new Date() mostraría la hora del usuario, no la de emisión.
    Se pinta en el pie del sidebar (#sidebar-version).
    ═══════════════════════════════════════════════════════ */
-const APP_VERSION = 'V 161126 1734';
+const APP_VERSION = 'V 191126 1541';
 
 // ═══════════════════════════════════════════════════════
 //  CAPA API
@@ -10890,16 +10893,45 @@ function _espRenderLista() {
     .sort((a, b) => (b.libres - a.libres) || nombreEmpleado(a.e.id).localeCompare(nombreEmpleado(b.e.id)));
   const ocultos = info.length - libres.length;
 
+  /* #164 — Contratistas activos sin obra en el período, SOLO A LA VISTA.
+     Siguen sin llevar estados especiales (E30): no tienen casilla, así que
+     _espSeleccion() / _espPendientes() no los ven y lo que se guarda no cambia.
+     Cualquier fila del día (obra o, por las dudas, un especial viejo) cuenta
+     como ocupado: acá solo interesa "no está en ninguna obra". */
+  const ctrLibres = empleados
+    .filter(e => e.activo && String(e.relacion || '').toUpperCase() === 'C')
+    .map(e => ({ e, libres: fs.filter(f => !asignaciones.some(a =>
+      a.empleadoId === e.id && a.fecha === f)).length }))
+    .filter(x => x.libres > 0)
+    .sort((a, b) => (b.libres - a.libres) || nombreEmpleado(a.e.id).localeCompare(nombreEmpleado(b.e.id)));
+
+  const tituloGrupo = (label, icon, n) =>
+    `<div class="lst-grupo"><i class="fa-solid ${icon}"></i> ${label}<span class="lst-grupo-cnt">${n}</span></div>`;
+
+  const ctrHtml = ctrLibres.length
+    ? tituloGrupo('Contratistas sin asignar', 'fa-people-group', ctrLibres.length) +
+      ctrLibres.map(x => {
+        const txt = (x.libres < fs.length) ? `${x.libres} de ${fs.length} días sin obra` : 'sin obra';
+        return `<div class="ao-item esp-ctr" title="Solo informativo: los contratistas no llevan estados">
+          ${badgeRelacion(x.e.id)}<span class="ao-nombre">${_escHtml(nombreEmpleado(x.e.id))}</span>
+          <span class="ao-donde">${txt}</span></div>`;
+      }).join('')
+    : '';
+
   if (!libres.length) {
     cont.innerHTML = `<div class="esp-vacio">
       <i class="fa-solid fa-circle-check"></i>
       <div>No queda nadie disponible ${fs.length > 1 ? 'en ese período' : 'ese día'}.</div>
       <div class="esp-vacio-sub">Los ${info.length} propios activos ya están en obra o con otro estado.</div>
-    </div>`;
+    </div>` + ctrHtml;
     _espResumen(); return;
   }
 
-  cont.innerHTML = libres.map(x => {
+  /* Con contratistas a la vista, los propios llevan su título (mismo
+     desdoble que el modal de asignación a obra, #110). Sin contratistas
+     la lista queda exactamente como antes. */
+  cont.innerHTML = (ctrHtml ? tituloGrupo('Personal propio', 'fa-helmet-safety', libres.length) : '') +
+    libres.map(x => {
     const nom = nombreEmpleado(x.e.id);
     const parcial = (x.libres < fs.length)
       ? `<span class="esp-chip-cnt">${x.libres} de ${fs.length} días</span>` : '';
@@ -10911,6 +10943,7 @@ function _espRenderLista() {
   if (ocultos) {
     cont.innerHTML += `<div class="esp-ocultos">${ocultos} persona${ocultos!==1?'s':''} no disponible${ocultos!==1?'s':''} ${fs.length>1?'en el período':'ese día'}</div>`;
   }
+  cont.innerHTML += ctrHtml;
   _espResumen();
 }
 
