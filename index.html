@@ -1565,6 +1565,11 @@
     }
     .pr-check:hover { border-color: var(--accent-blue); color: var(--text-dark); }
     .pr-check input { cursor: pointer; }
+    /* #165 — selector de versión del preciario AMX */
+    .pr-version-sel {
+      border: none; background: transparent; font: inherit; color: var(--text-dark);
+      cursor: pointer; outline: none; padding: 0;
+    }
     .pr-btn-limpiar { padding: 8px 14px; font-size: 12.5px; }
 
     .pr-head, .pr-row {
@@ -4865,6 +4870,10 @@
           <button data-b="amx" onclick="prSetBloque('amx',this)">Solo AMX <span class="pr-tab-n" id="pr-n-amx">—</span></button>
           <button data-b="nokia" onclick="prSetBloque('nokia',this)">Solo Nokia <span class="pr-tab-n" id="pr-n-nokia">—</span></button>
         </div>
+        <label class="pr-check" id="pr-version-wrap" style="display:none;" title="Versión del preciario AMX (columna VIGENTE_DESDE de la hoja BI AMX)">
+          <span>AMX</span>
+          <select id="pr-version" class="pr-version-sel" onchange="prSetVersion(this.value)"></select>
+        </label>
         <label class="pr-check" title="Oculta los ítems de precio a convenir (montos de 1 o 0,01)">
           <input type="checkbox" id="pr-ocultar-placeholder" onchange="prRender()">
           <span>Ocultar precio a convenir</span>
@@ -5940,7 +5949,7 @@ function mesActualStr() {
    a propósito: con new Date() mostraría la hora del usuario, no la de emisión.
    Se pinta en el pie del sidebar (#sidebar-version).
    ═══════════════════════════════════════════════════════ */
-const APP_VERSION = 'V 191126 1541';
+const APP_VERSION = 'V 031226 0940';
 
 // ═══════════════════════════════════════════════════════
 //  CAPA API
@@ -16197,8 +16206,23 @@ async function autoSync() {
 const PR_COLS = {
   codigo: ['SERVICIO', 'COD SERV', 'COD_SERV', 'CODIGO', 'COD', 'ITEM', 'WORK ITEM'],
   desc:   ['DENOMINACION', 'DESCRIPCION', 'DETALLE', 'CONCEPTO'],
-  monto:  ['MONTO', 'PRECIO', 'IMPORTE', 'VALOR']
+  monto:  ['MONTO', 'PRECIO', 'IMPORTE', 'VALOR'],
+  /* #165 — Vigencia de la versión del preciario. Opcional: si la hoja no la
+     tiene (hoy BI NOKIA), todas las filas son una única versión sin fecha. */
+  vig:    ['VIGENTE_DESDE', 'VIGENTE DESDE', 'VIGENCIA', 'VIGENTE']
 };
+
+/* ── #165 · VERSIONES DEL PRECIARIO ─────────────────────────
+   Cada preciario nuevo se pega DEBAJO del anterior en la misma solapa, con su
+   fecha en VIGENTE_DESDE. Así queda el histórico y no se toca el código.
+   Regla: rige la versión ENTERA cuya fecha es la más reciente ≤ la fecha de
+   referencia (la fecha de la OC en el formulario; hoy en la vista Preciarios).
+   Se toma el bloque completo, no ítem por ítem: un código que el preciario
+   nuevo ya no trae deja de poder cargarse desde su vigencia.
+   Filas sin fecha = versión PR_VIG_SIN_FECHA, que precede a cualquier fecha.
+   Una hoja sin la columna (BI NOKIA) queda como una sola versión siempre
+   vigente: se comporta exactamente igual que antes del #165. */
+const PR_VIG_SIN_FECHA = '0000-00-00';
 
 /* Montos que en realidad significan "precio a convenir", no un precio real.
    Verificado en el preciario AMX: los "Trabajos No Estandarizados" y
@@ -16212,6 +16236,7 @@ let _prBloque     = 'ambos';  // 'ambos' | 'amx' | 'nokia'
 let _prSortKey    = 'cod';    // 'cod' | 'desc' | 'amx' | 'nokia' | 'var'
 let _prSortDir    = 'asc';
 let _prLimite     = 100;      // primeros N (decisión D39)
+let _prVersionSel = null;     // #165 — versión AMX elegida en la vista; null = la vigente hoy
 const PR_PASO     = 100;
 
 /* Normaliza un encabezado: saca tildes, colapsa espacios, mayúsculas.
@@ -16307,10 +16332,66 @@ function _prNormalizarHoja(filas) {
     out.push({
       cod,
       desc:  _prLimpiar(_prCampo(f, 'desc')),
-      monto: prParseMonto(_prCampo(f, 'monto'))
+      monto: prParseMonto(_prCampo(f, 'monto')),
+      vig:   _prParseVig(_prCampo(f, 'vig'))   // #165
     });
   });
   return out;
+}
+
+/* #165 — VIGENTE_DESDE → 'aaaa-mm-dd'. El backend manda las celdas de fecha
+   ya como 'aaaa-mm-dd'; si la fecha quedó cargada como TEXTO se aceptan
+   'dd/mm/aaaa', 'dd-mm-aaaa' y 'dd.mm.aaaa'. Vacía o ilegible → sin fecha. */
+function _prParseVig(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return PR_VIG_SIN_FECHA;
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return PR_VIG_SIN_FECHA;
+}
+
+/* Fechas de versión distintas de una lista, de la más vieja a la más nueva. */
+function prVersiones(lista) {
+  return [...new Set((lista || []).map(it => it.vig || PR_VIG_SIN_FECHA))].sort();
+}
+
+/* Versión que rige a una fecha ('aaaa-mm-dd'; vacía = hoy). null si la fecha
+   es anterior a todas las versiones (no hay preciario vigente). */
+function prVersionA(lista, fecha) {
+  const f = fecha || fechaHoyStr();
+  const vs = prVersiones(lista).filter(v => v <= f);
+  return vs.length ? vs[vs.length - 1] : null;
+}
+
+/* Ítems de UNA versión, en el orden de la hoja. Memo de un lugar: el
+   autocomplete lo pide en cada tecla sobre +8.000 filas. */
+let _prVigMemo = { lista: null, version: null, out: [] };
+function prItemsDeVersion(lista, version) {
+  if (version == null) return [];
+  if (_prVigMemo.lista === lista && _prVigMemo.version === version) return _prVigMemo.out;
+  const out = (lista || []).filter(it => (it.vig || PR_VIG_SIN_FECHA) === version);
+  _prVigMemo = { lista, version, out };
+  return out;
+}
+
+/* Igual, sin tocar el memo (la vista Preciarios pide dos listas a la vez). */
+function prItemsDeVersionSinMemo(lista, version) {
+  if (version == null) return [];
+  return (lista || []).filter(it => (it.vig || PR_VIG_SIN_FECHA) === version);
+}
+
+/* Ítems vigentes a una fecha. */
+function prVigentesA(lista, fecha) {
+  return prItemsDeVersion(lista, prVersionA(lista, fecha));
+}
+
+/* 'aaaa-mm-dd' → 'dd/mm/aaaa' para mostrar. */
+function prVigTexto(v) {
+  if (!v || v === PR_VIG_SIN_FECHA) return 'sin fecha';
+  const [a, m, d] = v.split('-');
+  return `${d}/${m}/${a}`;
 }
 
 async function _prFetchHoja(sheet) {
@@ -16331,7 +16412,9 @@ async function prCargar(forzar) {
       _prFetchHoja('BI_NOKIA')
     ]);
     _prData = { amx, nokia };
-    if (est) est.textContent = `${amx.length} ítems AMX · ${nokia.length} Nokia`;
+    /* #165 — Si la versión elegida ya no existe tras recargar, vuelve a la vigente. */
+    if (_prVersionSel && !prVersiones(amx).includes(_prVersionSel)) _prVersionSel = null;
+    _prActualizarEstado();
   } catch (err) {
     _prData = null;
     if (est) { est.className = 'pr-estado err'; est.textContent = 'Error al cargar los preciarios'; }
@@ -16342,6 +16425,50 @@ async function prCargar(forzar) {
   }
 }
 
+/* #165 — Versión de AMX que muestra la vista Preciarios. */
+function _prVersionVistaAmx() {
+  if (!_prData) return null;
+  return _prVersionSel || prVersionA(_prData.amx, fechaHoyStr());
+}
+
+function _prActualizarEstado() {
+  const est = document.getElementById('pr-estado-carga');
+  if (!est || !_prData) return;
+  const vAmx  = _prVersionVistaAmx();
+  const nAmx  = prItemsDeVersionSinMemo(_prData.amx, vAmx).length;
+  const nNok  = prItemsDeVersionSinMemo(_prData.nokia, prVersionA(_prData.nokia, fechaHoyStr())).length;
+  const tieneFecha = vAmx && vAmx !== PR_VIG_SIN_FECHA;
+  est.className = 'pr-estado';
+  est.textContent = `${nAmx} ítems AMX${tieneFecha ? ' (desde ' + prVigTexto(vAmx) + ')' : ''} · ${nNok} Nokia`;
+}
+
+/* Selector de versión AMX: visible solo si la hoja tiene más de una. */
+function _prRenderSelVersion() {
+  const sel = document.getElementById('pr-version');
+  const wrap = document.getElementById('pr-version-wrap');
+  if (!sel || !wrap) return;
+  const versiones = _prData ? prVersiones(_prData.amx) : [];
+  if (versiones.length < 2) { wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+  const hoy = fechaHoyStr();
+  const vigente = prVersionA(_prData.amx, hoy);
+  const actual = _prVersionVistaAmx();
+  sel.innerHTML = versiones.slice().reverse().map(v => {
+    const tag = (v === vigente) ? ' (vigente)' : (v > hoy ? ' (futura)' : ' (anterior)');
+    const txt = (v === PR_VIG_SIN_FECHA) ? 'Sin fecha' : 'Desde ' + prVigTexto(v);
+    return `<option value="${_escAttr(v)}"${v === actual ? ' selected' : ''}>${_escHtml(txt + tag)}</option>`;
+  }).join('');
+}
+
+function prSetVersion(v) {
+  if (!_prData) return;
+  const vigente = prVersionA(_prData.amx, fechaHoyStr());
+  _prVersionSel = (!v || v === vigente) ? null : v;
+  _prLimite = PR_PASO;
+  _prActualizarEstado();
+  prRender();
+}
+
 function prRecargar() {
   _prData = null;
   prCargar(true);
@@ -16350,12 +16477,16 @@ function prRecargar() {
 /* Cruza los dos preciarios por código (D6). Devuelve los 3 grupos. */
 function _prCruzar() {
   if (!_prData) return { ambos: [], amx: [], nokia: [] };
+  /* #165 — Solo la versión que corresponde: AMX la elegida (o la vigente hoy),
+     Nokia la vigente hoy (sin columna de vigencia = la hoja entera, como antes). */
+  const amxLista   = prItemsDeVersionSinMemo(_prData.amx, _prVersionVistaAmx());
+  const nokiaLista = prItemsDeVersionSinMemo(_prData.nokia, prVersionA(_prData.nokia, fechaHoyStr()));
   const mapNokia = new Map();
-  _prData.nokia.forEach(n => { if (!mapNokia.has(n.cod)) mapNokia.set(n.cod, n); });
+  nokiaLista.forEach(n => { if (!mapNokia.has(n.cod)) mapNokia.set(n.cod, n); });
   const vistos = new Set();
   const ambos = [], soloAmx = [];
 
-  _prData.amx.forEach(a => {
+  amxLista.forEach(a => {
     const n = mapNokia.get(a.cod);
     if (n) {
       vistos.add(a.cod);
@@ -16370,7 +16501,7 @@ function _prCruzar() {
     }
   });
 
-  const soloNokia = _prData.nokia
+  const soloNokia = nokiaLista
     .filter(n => !vistos.has(n.cod))
     .map(n => ({ cod: n.cod, desc: n.desc, descAlt: '', amx: null, nokia: n.monto, variacion: null }));
 
@@ -16431,6 +16562,7 @@ function prRender() {
     return;
   }
 
+  _prRenderSelVersion();   // #165
   const grupos = _prCruzar();
   ['ambos', 'amx', 'nokia'].forEach(k => {
     const el = document.getElementById('pr-n-' + k);
@@ -16945,7 +17077,22 @@ let _ocfAcIdx = -1;   // índice activo en el autocomplete abierto
    _prData es null y hay que cargarlo: por eso abrirFormOC es async. */
 function _ocfItemsPreciario() {
   if (!_prData || !_ocfCtx) return [];
+  /* #165 — Solo la versión del preciario que rige a la FECHA DE LA OC. */
+  return prItemsDeVersion(_ocfListaPreciario(), _ocfVersionVigente());
+}
+
+/* #165 — Lista completa (todas las versiones) del preciario de la OC. */
+function _ocfListaPreciario() {
+  if (!_prData || !_ocfCtx) return [];
   return (_ocfCtx.preciario === 'NOKIA') ? _prData.nokia : _prData.amx;
+}
+
+/* #165 — Versión que rige a la fecha del formulario (vacía = hoy).
+   null si no hay preciario cargado o la fecha es anterior a toda versión. */
+function _ocfVersionVigente() {
+  if (!_prData || !_ocfCtx || !_ocfCtx.preciario) return null;
+  const fecha = document.getElementById('ocf-fecha')?.value || '';
+  return prVersionA(_ocfListaPreciario(), fecha);
 }
 
 async function abrirFormOC(ocId) {
@@ -17016,7 +17163,18 @@ function ocfCerrarPaneles() {
 }
 
 /* Cambio en contratista o fecha: no afecta las líneas, solo re-render. */
-function ocfCambioCabecera() { ocfRender(); }
+/* #165 — Si al cambiar la fecha pasa a regir otra versión del preciario, las
+   líneas ya cargadas NO se reprecián (son snapshot): se avisa para revisarlas. */
+function ocfCambioCabecera() {
+  if (_ocfCtx) {
+    const previa = _ocfCtx.vigUsada;
+    const nueva  = _ocfVersionVigente();
+    if (previa != null && nueva != null && nueva !== previa && _ocfCtx.lineas.length) {
+      toast(`Con esa fecha rige el preciario ${nueva === PR_VIG_SIN_FECHA ? 'sin fecha' : 'desde ' + prVigTexto(nueva)}: las líneas ya cargadas conservan sus precios, revisalas`, 'err');
+    }
+  }
+  ocfRender();
+}
 
 /* ── Autocomplete de sitio (solo sitios CON preciario — D40) ── */
 function ocfBuscarSitio() {
@@ -17384,6 +17542,9 @@ function ocfRender() {
        mostrar los dos es redundante: se imprime uno solo. */
     const cli = ocClienteDeSitio(sitioId);
     chip.textContent = (String(cli).trim().toUpperCase() === pre) ? pre : `${cli} · ${pre}`;
+    /* #165 — Versión que rige a la fecha de la OC (solo si tiene fecha). */
+    const vChip = _ocfVersionVigente();
+    if (vChip && vChip !== PR_VIG_SIN_FECHA) chip.textContent += ` · desde ${prVigTexto(vChip)}`;
   } else {
     chip.className = 'ocf-chip-vacio';
     chip.textContent = sitioId ? 'Sin preciario' : 'Elegí un sitio';
@@ -17393,6 +17554,9 @@ function ocfRender() {
   if (!sitioId) bloqueo = 'Elegí un sitio para habilitar la carga de ítems.';
   else if (!pre) bloqueo = `El cliente de ${sitioId} no tiene preciario asignado, así que no se puede emitir una OC para este sitio.`;
   else if (!_prData) bloqueo = 'Cargando el preciario...';
+  else if (_ocfVersionVigente() == null) bloqueo = 'No hay preciario vigente para la fecha de la OC. Revisá la fecha.';   // #165
+  /* #165 — Versión con la que se renderizó: ocfCambioCabecera la compara. */
+  _ocfCtx.vigUsada = _ocfVersionVigente();
 
   if (bloqueo) {
     aviso.style.display = '';
@@ -19194,6 +19358,7 @@ const VIEWER_PERMITIDO = new Set([
      Ninguna de estas funciones escribe al backend ni muta colas locales. */
   'renderPreciarios', 'prRender', 'prCargar', 'prRecargar', 'prSetBloque',
   'prSetSort', 'prOnBuscar', 'prVerMas', 'prLimpiar',
+  'prSetVersion',   // #165 — selector de versión AMX (solo lectura)
   /* Emisión OC (cambio #82) — solo NAVEGACIÓN, FILTRO y CONSULTA.
      Las de escritura (abrirFormOC, guardarOC, anularOC, reactivarOC, eliminarOC,
      ocfAgregarLinea, ocfQuitarLinea, ocfSetCantidad, ocfSetCosto, ocfAplicarPct,
