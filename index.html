@@ -4262,7 +4262,7 @@
       <div class="card-header" style="margin-bottom:24px;">
         <div>
           <div class="card-title" style="font-size:16px;">GAP acumulado vs. PEQ</div>
-          <div class="card-sub">Superávit o déficit mensual respecto al punto de equilibrio ($90.000.000)</div>
+          <div class="card-sub">Superávit o déficit mensual respecto al punto de equilibrio vigente en cada mes</div>
         </div>
         <div id="dash-gap-total" style="font-size:22px;font-weight:700;"></div>
       </div>
@@ -5925,6 +5925,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwJQLzEGpo9NAw1TaB1Efbe
    Para cambiarlo, se agrega un tramo arriba — NO se edita uno existente.
    ═══════════════════════════════════════════════════════════════ */
 const PEQ_TRAMOS = [
+  { desde: '2026-12', valor: 141000000 },  // ajuste de diciembre 2026 (#166)
   { desde: '2026-08', valor: 95000000 },   // ajuste de agosto 2026
   { desde: '0000-00', valor: 90000000 }    // valor histórico original
 ];
@@ -5949,7 +5950,7 @@ function mesActualStr() {
    a propósito: con new Date() mostraría la hora del usuario, no la de emisión.
    Se pinta en el pie del sidebar (#sidebar-version).
    ═══════════════════════════════════════════════════════ */
-const APP_VERSION = 'V 031226 0940';
+const APP_VERSION = 'V 171226 1614';
 
 // ═══════════════════════════════════════════════════════
 //  CAPA API
